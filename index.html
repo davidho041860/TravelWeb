@@ -754,6 +754,9 @@
         window.fetchLiveExchangeRate = fetchLiveExchangeRate;
 
         async function initApp() {
+            const overlay = document.getElementById('loadingOverlay');
+            const statusText = document.getElementById('syncStatusText');
+
             // Load local fallback immediately so the UI renders fast
             try {
                 const saved = localStorage.getItem(STORAGE_KEY);
@@ -764,37 +767,37 @@
 
             renderAll();
 
-            // 每次打開網頁時自動抓取最新日圓即時匯率
-            fetchLiveExchangeRate(false);
-
-            // Hide loading overlay gracefully
-            const overlay = document.getElementById('loadingOverlay');
-            const statusText = document.getElementById('syncStatusText');
-
-            // Attempt Firebase sync only if environment config exists
+            // Attempt Firebase sync using the provided firebaseConfig
             try {
-                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    const firebaseConfig = JSON.parse(__firebase_config);
-                    const app = initializeApp(firebaseConfig);
-                    const auth = getAuth(app);
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                        await signInAnonymously(auth);
-                    }
-                    const db = getFirestore(app);
-                    const appId = typeof __app_id !== 'undefined' ? __app_id : 'fukuoka-handbook';
-                    dbDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'handbook');
-                    onSnapshot(dbDocRef, (snapshot) => {
-                        if (snapshot.exists()) {
-                            appData = snapshot.data();
-                            renderAll();
-                        }
-                    });
-                    if (statusText) statusText.textContent = '已連線雲端共編';
+                const firebaseConfig = {
+                    apiKey: "AIzaSyAhKcGEuXq4AlORWzSzmAV0R7T_nNye_uU",
+                    authDomain: "travelsite-b2f18.firebaseapp.com",
+                    projectId: "travelsite-b2f18",
+                    storageBucket: "travelsite-b2f18.firebasestorage.app",
+                    messagingSenderId: "802767712355",
+                    appId: "1:802767712355:web:e05333f96bb3a352c20856",
+                    measurementId: "G-G0K8QQRCB0"
+                };
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
                 } else {
-                    if (statusText) statusText.textContent = '已載入本機模式';
+                    await signInAnonymously(auth);
                 }
+                const db = getFirestore(app);
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'fukuoka-handbook';
+                dbDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'handbook');
+                onSnapshot(dbDocRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        appData = snapshot.data();
+                        renderAll();
+                    } else {
+                        // 第一次連線雲端時，自動將預設資料寫入 Firestore
+                        setDoc(dbDocRef, appData).catch(err => console.warn('Initial cloud write error:', err));
+                    }
+                });
+                if (statusText) statusText.textContent = '已連線雲端共編';
             } catch (err) {
                 console.warn('Firebase init skipped:', err);
                 if (statusText) statusText.textContent = '已切換為本機儲存';
